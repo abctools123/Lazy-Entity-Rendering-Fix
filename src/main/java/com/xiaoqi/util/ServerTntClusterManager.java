@@ -5,12 +5,12 @@ import com.xiaoqi.network.TntBatchFusePayload;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.entity.TntEntity;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.TypeFilter;
-import net.minecraft.world.World;
+import net.minecraft.world.entity.item.PrimedTnt;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.entity.EntityTypeTest;
+import net.minecraft.world.level.Level;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -23,7 +23,7 @@ public class ServerTntClusterManager {
 	private static final double MERGE_DISTANCE_SQ = MERGE_DISTANCE * MERGE_DISTANCE; // 0.0025
 	private static final double CELL_SIZE = 0.05;
 
-	private static final Map<RegistryKey<World>, List<TntBatchFusePayload.TntBatchEntry>> LAST_LAZY_BATCHES = new ConcurrentHashMap<>();
+	private static final Map<ResourceKey<Level>, List<TntBatchFusePayload.TntBatchEntry>> LAST_LAZY_BATCHES = new ConcurrentHashMap<>();
 
 	public static class Cluster {
 		public double sumX;
@@ -66,18 +66,18 @@ public class ServerTntClusterManager {
 		}
 	}
 
-	public static void tickWorld(ServerWorld world) {
+	public static void tickWorld(ServerLevel world) {
 		if (!CarpetVisualFixSettings.tntFuseLabel || !ServerF3BTracker.anyPlayerHasF3B()) {
 			return;
 		}
 
-		List<ServerPlayerEntity> f3bPlayers = new ArrayList<>();
-		List<ServerPlayerEntity> initialSyncPlayers = new ArrayList<>();
+		List<ServerPlayer> f3bPlayers = new ArrayList<>();
+		List<ServerPlayer> initialSyncPlayers = new ArrayList<>();
 
-		for (ServerPlayerEntity player : world.getPlayers()) {
+		for (ServerPlayer player : world.players()) {
 			if (ServerF3BTracker.hasF3B(player)) {
 				f3bPlayers.add(player);
-				if (ServerF3BTracker.pollInitialSync(player.getUuid())) {
+				if (ServerF3BTracker.pollInitialSync(player.getUUID())) {
 					initialSyncPlayers.add(player);
 				}
 			}
@@ -87,23 +87,23 @@ public class ServerTntClusterManager {
 			return;
 		}
 
-		RegistryKey<World> dimensionKey = world.getRegistryKey();
-		List<? extends TntEntity> tntEntities = world.getEntitiesByType(TypeFilter.instanceOf(TntEntity.class), tnt -> !tnt.isRemoved());
+		ResourceKey<Level> dimensionKey = world.dimension();
+		List<? extends PrimedTnt> tntEntities = world.getEntities(EntityTypeTest.forClass(PrimedTnt.class), tnt -> !tnt.isRemoved());
 
 		if (tntEntities.isEmpty()) {
 			List<TntBatchFusePayload.TntBatchEntry> previousLazy = LAST_LAZY_BATCHES.remove(dimensionKey);
 			boolean hadLazy = previousLazy != null && !previousLazy.isEmpty();
 			TntBatchFusePayload emptyPayload = new TntBatchFusePayload(List.of(), List.of(), hadLazy);
-			for (ServerPlayerEntity player : f3bPlayers) {
+			for (ServerPlayer player : f3bPlayers) {
 				ServerPlayNetworking.send(player, emptyPayload);
 			}
 			return;
 		}
 
 		// Partition active and lazy TNTs
-		List<TntEntity> activeTnts = new ArrayList<>();
-		List<TntEntity> lazyTnts = new ArrayList<>();
-		for (TntEntity tnt : tntEntities) {
+		List<PrimedTnt> activeTnts = new ArrayList<>();
+		List<PrimedTnt> lazyTnts = new ArrayList<>();
+		for (PrimedTnt tnt : tntEntities) {
 			if (ServerLazyChunkHelper.isInLazyChunk(tnt)) {
 				lazyTnts.add(tnt);
 			} else {
@@ -132,7 +132,7 @@ public class ServerTntClusterManager {
 			fullInitialPayload = new TntBatchFusePayload(activeEntries, currentLazyEntries, true);
 		}
 
-		for (ServerPlayerEntity player : f3bPlayers) {
+		for (ServerPlayer player : f3bPlayers) {
 			if (initialSyncPlayers.contains(player)) {
 				ServerPlayNetworking.send(player, fullInitialPayload);
 			} else {
@@ -164,14 +164,14 @@ public class ServerTntClusterManager {
 		return false;
 	}
 
-	public static List<Cluster> clusterTnts(List<TntEntity> tnts) {
+	public static List<Cluster> clusterTnts(List<PrimedTnt> tnts) {
 		if (tnts.isEmpty()) {
 			return List.of();
 		}
 
 		// Group by fuse first
-		Int2ObjectOpenHashMap<List<TntEntity>> byFuse = new Int2ObjectOpenHashMap<>();
-		for (TntEntity tnt : tnts) {
+		Int2ObjectOpenHashMap<List<PrimedTnt>> byFuse = new Int2ObjectOpenHashMap<>();
+		for (PrimedTnt tnt : tnts) {
 			byFuse.computeIfAbsent(tnt.getFuse(), k -> new ArrayList<>()).add(tnt);
 		}
 
@@ -179,11 +179,11 @@ public class ServerTntClusterManager {
 
 		for (var entry : byFuse.int2ObjectEntrySet()) {
 			int fuse = entry.getIntKey();
-			List<TntEntity> list = entry.getValue();
+			List<PrimedTnt> list = entry.getValue();
 
 			Long2ObjectOpenHashMap<List<Cluster>> grid = new Long2ObjectOpenHashMap<>();
 
-			for (TntEntity tnt : list) {
+			for (PrimedTnt tnt : list) {
 				double x = tnt.getX();
 				double y = tnt.getY();
 				double z = tnt.getZ();

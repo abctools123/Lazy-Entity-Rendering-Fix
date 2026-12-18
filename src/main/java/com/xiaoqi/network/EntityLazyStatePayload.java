@@ -1,28 +1,28 @@
 package com.xiaoqi.network;
 
-import net.minecraft.network.PacketByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.packet.CustomPayload;
-import net.minecraft.util.Identifier;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
 
-public record EntityLazyStatePayload(int entityId, boolean isLazy) implements CustomPayload {
-	public static final CustomPayload.Id<EntityLazyStatePayload> ID = new CustomPayload.Id<>(Identifier.of("carpet-visualfix", "entity_lazy_state"));
-	public static final PacketCodec<PacketByteBuf, EntityLazyStatePayload> CODEC = CustomPayload.codecOf(
+public record EntityLazyStatePayload(int entityId, boolean isLazy) implements CustomPacketPayload {
+	public static final CustomPacketPayload.Type<EntityLazyStatePayload> ID = new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath("carpet-visualfix", "entity_lazy_state"));
+	public static final StreamCodec<FriendlyByteBuf, EntityLazyStatePayload> CODEC = CustomPacketPayload.codec(
 		EntityLazyStatePayload::write,
 		EntityLazyStatePayload::new
 	);
 
-	public EntityLazyStatePayload(PacketByteBuf buf) {
+	public EntityLazyStatePayload(FriendlyByteBuf buf) {
 		this(buf.readVarInt(), buf.readBoolean());
 	}
 
-	public void write(PacketByteBuf buf) {
+	public void write(FriendlyByteBuf buf) {
 		buf.writeVarInt(this.entityId);
 		buf.writeBoolean(this.isLazy);
 	}
 
 	@Override
-	public Id<? extends CustomPayload> getId() {
+	public CustomPacketPayload.Type<EntityLazyStatePayload> type() {
 		return ID;
 	}
 }

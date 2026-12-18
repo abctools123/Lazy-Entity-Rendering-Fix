@@ -1,27 +1,27 @@
 package com.xiaoqi.network;
 
-import net.minecraft.network.PacketByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.packet.CustomPayload;
-import net.minecraft.util.Identifier;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
 
-public record C2SF3BStatePayload(boolean enabled) implements CustomPayload {
-	public static final CustomPayload.Id<C2SF3BStatePayload> ID = new CustomPayload.Id<>(Identifier.of("carpet-visualfix", "f3b_state"));
-	public static final PacketCodec<PacketByteBuf, C2SF3BStatePayload> CODEC = CustomPayload.codecOf(
+public record C2SF3BStatePayload(boolean enabled) implements CustomPacketPayload {
+	public static final CustomPacketPayload.Type<C2SF3BStatePayload> ID = new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath("carpet-visualfix", "f3b_state"));
+	public static final StreamCodec<FriendlyByteBuf, C2SF3BStatePayload> CODEC = CustomPacketPayload.codec(
 		C2SF3BStatePayload::write,
 		C2SF3BStatePayload::new
 	);
 
-	public C2SF3BStatePayload(PacketByteBuf buf) {
+	public C2SF3BStatePayload(FriendlyByteBuf buf) {
 		this(buf.readBoolean());
 	}
 
-	public void write(PacketByteBuf buf) {
+	public void write(FriendlyByteBuf buf) {
 		buf.writeBoolean(this.enabled);
 	}
 
 	@Override
-	public Id<? extends CustomPayload> getId() {
+	public CustomPacketPayload.Type<C2SF3BStatePayload> type() {
 		return ID;
 	}
 }

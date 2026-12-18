@@ -15,36 +15,36 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.level.ServerPlayer;
 
 public class CarpetVisualFix implements ModInitializer, CarpetExtension {
 	public static final String MOD_ID = "carpet-visualfix";
-	public static final String VERSION = "1.2.0";
+	public static final String VERSION = "1.2.0+26.3";
 
 	@Override
 	public void onInitialize() {
-		PayloadTypeRegistry.playS2C().register(SyncVisualFixPayload.ID, SyncVisualFixPayload.CODEC);
-		PayloadTypeRegistry.playS2C().register(EntityLazyStatePayload.ID, EntityLazyStatePayload.CODEC);
-		PayloadTypeRegistry.playS2C().register(TntBatchFusePayload.ID, TntBatchFusePayload.CODEC);
-		PayloadTypeRegistry.playC2S().register(C2SF3BStatePayload.ID, C2SF3BStatePayload.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(SyncVisualFixPayload.ID, SyncVisualFixPayload.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(EntityLazyStatePayload.ID, EntityLazyStatePayload.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(TntBatchFusePayload.ID, TntBatchFusePayload.CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(C2SF3BStatePayload.ID, C2SF3BStatePayload.CODEC);
 
 		ServerPlayNetworking.registerGlobalReceiver(C2SF3BStatePayload.ID, (payload, context) -> {
-			ServerPlayerEntity player = context.player();
+			ServerPlayer player = context.player();
 			context.server().execute(() -> {
 				ServerF3BTracker.setF3B(player, payload.enabled());
 			});
 		});
 
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
-			ServerPlayerEntity player = handler.player;
+			ServerPlayer player = handler.player;
 			CarpetVisualFixSettings.syncToPlayer(player);
 		});
 
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
-			ServerF3BTracker.onPlayerDisconnect(handler.player.getUuid());
+			ServerF3BTracker.onPlayerDisconnect(handler.player.getUUID());
 		});
 
-		ServerTickEvents.END_WORLD_TICK.register(ServerTntClusterManager::tickWorld);
+		ServerTickEvents.END_LEVEL_TICK.register(ServerTntClusterManager::tickWorld);
 
 		CarpetServer.manageExtension(this);
 	}

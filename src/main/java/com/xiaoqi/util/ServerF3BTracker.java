@@ -4,14 +4,14 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
-import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.level.ServerPlayer;
 
 public class ServerF3BTracker {
 	private static final Set<UUID> PLAYERS_WITH_F3B = Collections.synchronizedSet(new HashSet<>());
 	private static final Set<UUID> PENDING_INITIAL_SYNC = Collections.synchronizedSet(new HashSet<>());
 
-	public static void setF3B(ServerPlayerEntity player, boolean enabled) {
-		setF3B(player.getUuid(), enabled);
+	public static void setF3B(ServerPlayer player, boolean enabled) {
+		setF3B(player.getUUID(), enabled);
 	}
 
 	public static void setF3B(UUID uuid, boolean enabled) {
@@ -29,8 +29,8 @@ public class ServerF3BTracker {
 		PENDING_INITIAL_SYNC.remove(uuid);
 	}
 
-	public static boolean hasF3B(ServerPlayerEntity player) {
-		return hasF3B(player.getUuid());
+	public static boolean hasF3B(ServerPlayer player) {
+		return hasF3B(player.getUUID());
 	}
 
 	public static boolean hasF3B(UUID uuid) {
