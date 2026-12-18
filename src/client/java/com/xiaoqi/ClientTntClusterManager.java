@@ -1,10 +1,10 @@
 package com.xiaoqi;
 
 import com.xiaoqi.network.TntBatchFusePayload;
-import net.minecraft.client.render.Frustum;
+import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.debug.DebugRenderer;
+import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.debug.gizmo.GizmoDrawing;
-import net.minecraft.world.debug.gizmo.TextGizmo;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -30,7 +30,7 @@ public class ClientTntClusterManager {
 		lazyClusters = Collections.emptyList();
 	}
 
-	public static void renderClusters(double cameraX, double cameraY, double cameraZ, Frustum frustum) {
+	public static void renderClusters(MatrixStack matrices, VertexConsumerProvider consumers, double cameraX, double cameraY, double cameraZ) {
 		List<TntBatchFusePayload.TntBatchEntry> allEntries = new ArrayList<>(activeClusters.size() + lazyClusters.size());
 		allEntries.addAll(activeClusters);
 		allEntries.addAll(lazyClusters);
@@ -83,7 +83,7 @@ public class ClientTntClusterManager {
 				int color = colorForFuse(entry.fuse());
 				String text = entry.fuse() + "t" + (entry.count() > 1 ? " (" + entry.count() + "x)" : "");
 
-				GizmoDrawing.text(text, labelPos, TextGizmo.Style.centered(color));
+				DebugRenderer.drawString(matrices, consumers, text, labelPos.x, labelPos.y, labelPos.z, color, 0.25F, true, 0.0F, true);
 			}
 		}
 	}

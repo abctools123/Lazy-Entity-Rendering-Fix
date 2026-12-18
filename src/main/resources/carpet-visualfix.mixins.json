@@ -5,7 +5,8 @@
 	"refmap": "carpet-visualfix-refmap.json",
 	"mixins": [
 		"EntityMixin",
-		"EntityTrackerEntryMixin"
+		"EntityTrackerEntryMixin",
+		"ServerChunkLoadingManagerAccessor"
 	],
 	"injectors": {
 		"defaultRequire": 1

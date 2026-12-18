@@ -1,5 +1,6 @@
 package com.xiaoqi.util;
 
+import com.xiaoqi.mixin.ServerChunkLoadingManagerAccessor;
 import net.minecraft.entity.Entity;
 import net.minecraft.server.world.ChunkHolder;
 import net.minecraft.server.world.ChunkLevels;
@@ -16,7 +17,7 @@ public class ServerLazyChunkHelper {
 	 * Level > 33: Inaccessible / Unloaded
 	 */
 	public static boolean isInLazyChunk(ServerWorld world, ChunkPos chunkPos) {
-		ChunkHolder chunkHolder = world.getChunkManager().chunkLoadingManager.getCurrentChunkHolder(chunkPos.toLong());
+		ChunkHolder chunkHolder = ((ServerChunkLoadingManagerAccessor) world.getChunkManager().chunkLoadingManager).invokeGetCurrentChunkHolder(chunkPos.toLong());
 		if (chunkHolder == null) {
 			return false;
 		}

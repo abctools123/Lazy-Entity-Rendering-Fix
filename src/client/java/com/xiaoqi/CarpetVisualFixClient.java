@@ -7,7 +7,7 @@ import com.xiaoqi.network.TntBatchFusePayload;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.gui.hud.debug.DebugHudEntries;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 
 public class CarpetVisualFixClient implements ClientModInitializer {
 	@Override
@@ -21,8 +21,8 @@ public class CarpetVisualFixClient implements ClientModInitializer {
 				CarpetVisualFixSettings.tntFuseLabel = payload.tntFuseLabel();
 				CarpetVisualFixSettings.hideFacingArrow = payload.hideFacingArrow();
 
-				if (!previousFuseLabel && payload.tntFuseLabel() && context.client().debugHudEntryList != null) {
-					boolean isF3B = context.client().debugHudEntryList.isEntryVisible(DebugHudEntries.ENTITY_HITBOXES);
+				if (!previousFuseLabel && payload.tntFuseLabel() && true) {
+					boolean isF3B = context.client().getEntityRenderDispatcher().shouldRenderHitboxes();
 					if (isF3B && ClientPlayNetworking.canSend(C2SF3BStatePayload.ID)) {
 						ClientPlayNetworking.send(new C2SF3BStatePayload(true));
 					}
@@ -43,13 +43,13 @@ public class CarpetVisualFixClient implements ClientModInitializer {
 		});
 
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
-			if (client.debugHudEntryList != null) {
-				boolean visible = client.debugHudEntryList.isEntryVisible(DebugHudEntries.ENTITY_HITBOXES);
-				if (ClientPlayNetworking.canSend(C2SF3BStatePayload.ID)) {
-					ClientPlayNetworking.send(new C2SF3BStatePayload(visible));
-				}
+			boolean visible = client.getEntityRenderDispatcher().shouldRenderHitboxes();
+			if (ClientPlayNetworking.canSend(C2SF3BStatePayload.ID)) {
+				ClientPlayNetworking.send(new C2SF3BStatePayload(visible));
 			}
 		});
+
+		WorldRenderEvents.AFTER_ENTITIES.register(TntDebugRenderer::render);
 
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			LazyChunkHelper.onDisconnected();

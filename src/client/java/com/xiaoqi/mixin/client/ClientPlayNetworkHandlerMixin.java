@@ -29,7 +29,7 @@ public abstract class ClientPlayNetworkHandlerMixin {
 		method = "onEntityVelocityUpdate",
 		at = @At(
 			value = "INVOKE",
-			target = "Lnet/minecraft/entity/Entity;setVelocityClient(Lnet/minecraft/util/math/Vec3d;)V"
+			target = "Lnet/minecraft/entity/Entity;setVelocityClient(DDD)V"
 		),
 		cancellable = true
 	)
@@ -74,7 +74,7 @@ public abstract class ClientPlayNetworkHandlerMixin {
 
 		Entity entity = this.world.getEntityById(packet.entityId());
 		if (entity != null && !(entity instanceof PlayerEntity)) {
-			Vec3d targetPos = packet.relatives().isEmpty() ? packet.change().position() : entity.getEntityPos();
+			Vec3d targetPos = packet.relatives().isEmpty() ? packet.change().position() : entity.getPos();
 			ChunkPos targetChunk = new ChunkPos(BlockPos.ofFloored(targetPos));
 			if (isLazy(entity) || LazyChunkHelper.isLazyChunk(targetChunk.x, targetChunk.z)) {
 				float targetYaw = packet.relatives().contains(PositionFlag.Y_ROT) ? entity.getYaw() : packet.change().yaw();
@@ -98,8 +98,6 @@ public abstract class ClientPlayNetworkHandlerMixin {
 		entity.setYaw(yaw);
 		entity.setPitch(pitch);
 		entity.resetPosition();
-		if (entity.getInterpolator() != null) {
-			entity.getInterpolator().clear();
-		}
+		entity.resetLerp();
 	}
 }

@@ -19,7 +19,7 @@ import net.minecraft.server.network.ServerPlayerEntity;
 
 public class CarpetVisualFix implements ModInitializer, CarpetExtension {
 	public static final String MOD_ID = "carpet-visualfix";
-	public static final String VERSION = "1.2.0";
+	public static final String VERSION = "1.2.0+1.21.4";
 
 	@Override
 	public void onInitialize() {

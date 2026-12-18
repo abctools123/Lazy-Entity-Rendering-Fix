@@ -30,10 +30,7 @@ public abstract class ClientWorldMixin {
 		
 		if (LazyChunkHelper.isInLazyChunk(entity)) {
 			entity.setVelocity(Vec3d.ZERO);
-
-			if (entity.getInterpolator() != null) {
-				entity.getInterpolator().clear();
-			}
+			entity.resetLerp();
 
 			ci.cancel();
 		}
@@ -55,10 +52,7 @@ public abstract class ClientWorldMixin {
 
 		if (LazyChunkHelper.isInLazyChunk(passenger)) {
 			passenger.setVelocity(Vec3d.ZERO);
-
-			if (passenger.getInterpolator() != null) {
-				passenger.getInterpolator().clear();
-			}
+			passenger.resetLerp();
 
 			ci.cancel();
 		}

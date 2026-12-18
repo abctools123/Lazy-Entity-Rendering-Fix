@@ -2,7 +2,6 @@ package com.xiaoqi.mixin;
 
 import com.xiaoqi.CarpetVisualFixSettings;
 import com.xiaoqi.network.EntityLazyStatePayload;
-import com.xiaoqi.util.ServerF3BTracker;
 import com.xiaoqi.util.ServerLazyChunkHelper;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.entity.Entity;
@@ -29,7 +28,7 @@ import java.util.function.Consumer;
 public abstract class EntityTrackerEntryMixin {
 	@Shadow @Final private Entity entity;
 	@Shadow @Final private ServerWorld world;
-	@Shadow @Final private EntityTrackerEntry.TrackerPacketSender packetSender;
+	@Shadow @Final private Consumer<Packet<?>> receiver;
 
 	@Unique private double lastTrackedX;
 	@Unique private double lastTrackedY;
@@ -41,7 +40,7 @@ public abstract class EntityTrackerEntryMixin {
 		method = "<init>",
 		at = @At("RETURN")
 	)
-	private void onInit(ServerWorld world, Entity entity, int tickInterval, boolean alwaysUpdateVelocity, EntityTrackerEntry.TrackerPacketSender packetSender, CallbackInfo ci) {
+	private void onInit(ServerWorld world, Entity entity, int tickInterval, boolean alwaysUpdateVelocity, Consumer<Packet<?>> receiver, CallbackInfo ci) {
 		this.lastTrackedX = entity.getX();
 		this.lastTrackedY = entity.getY();
 		this.lastTrackedZ = entity.getZ();
@@ -76,7 +75,7 @@ public abstract class EntityTrackerEntryMixin {
 		boolean isLazy = CarpetVisualFixSettings.isFixEnabled() && isInLazyChunk();
 		if (isLazy != this.lastLazyState) {
 			this.lastLazyState = isLazy;
-			this.packetSender.sendToListeners(ServerPlayNetworking.createS2CPacket(new EntityLazyStatePayload(this.entity.getId(), isLazy)));
+			this.receiver.accept(ServerPlayNetworking.createS2CPacket(new EntityLazyStatePayload(this.entity.getId(), isLazy)));
 		}
 
 		if (!isLazy) {
@@ -91,7 +90,7 @@ public abstract class EntityTrackerEntryMixin {
 			|| this.entity.getZ() != this.lastTrackedZ;
 
 		if (movedThisTick) {
-			this.packetSender.sendToListeners(EntityPositionSyncS2CPacket.create(this.entity));
+			this.receiver.accept(EntityPositionSyncS2CPacket.create(this.entity));
 			this.lastTrackedX = this.entity.getX();
 			this.lastTrackedY = this.entity.getY();
 			this.lastTrackedZ = this.entity.getZ();
@@ -105,40 +104,16 @@ public abstract class EntityTrackerEntryMixin {
 		method = "tick",
 		at = @At(
 			value = "INVOKE",
-			target = "Lnet/minecraft/server/network/EntityTrackerEntry$TrackerPacketSender;sendToListeners(Lnet/minecraft/network/packet/Packet;)V"
+			target = "Ljava/util/function/Consumer;accept(Ljava/lang/Object;)V"
 		)
 	)
-	private void onSendToListeners(EntityTrackerEntry.TrackerPacketSender sender, Packet<? super ClientPlayPacketListener> packet) {
+	private void onSendToListeners(Consumer<Packet<?>> sender, Object packet) {
 		if (CarpetVisualFixSettings.isFixEnabled() && isInLazyChunk()) {
-			// Suppress relative delta movement and velocity updates that cause jitter,
-			// while allowing absolute position sync (EntityPositionSyncS2CPacket) and metadata to pass through.
 			if (packet instanceof EntityS2CPacket || packet instanceof EntityVelocityUpdateS2CPacket) {
 				return;
 			}
 		}
-		sender.sendToListeners(packet);
-	}
-
-	@Redirect(
-		method = "tick",
-		at = @At(
-			value = "INVOKE",
-			target = "Lnet/minecraft/server/network/EntityTrackerEntry$TrackerPacketSender;sendToSelfAndListeners(Lnet/minecraft/network/packet/Packet;)V"
-		)
-	)
-	private void onSendToSelfAndListeners(EntityTrackerEntry.TrackerPacketSender sender, Packet<? super ClientPlayPacketListener> packet) {
-		if (CarpetVisualFixSettings.isFixEnabled() && isInLazyChunk()) {
-			if (packet instanceof EntityVelocityUpdateS2CPacket) {
-				return;
-			}
-		}
-		if (this.entity instanceof net.minecraft.entity.TntEntity && (CarpetVisualFixSettings.isFixEnabled() || CarpetVisualFixSettings.tntFuseLabel)) {
-			if (packet instanceof net.minecraft.network.packet.s2c.play.EntityTrackerUpdateS2CPacket) {
-				sender.sendToListenersIf(packet, player -> !ServerF3BTracker.hasF3B(player));
-				return;
-			}
-		}
-		sender.sendToSelfAndListeners(packet);
+		sender.accept((Packet<?>) packet);
 	}
 
 	private boolean isInLazyChunk() {
