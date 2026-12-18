@@ -2,25 +2,25 @@ package com.xiaoqi.mixin.client;
 
 import com.xiaoqi.CarpetVisualFixSettings;
 import com.xiaoqi.LazyChunkHelper;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.TntEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.PrimedTnt;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(ClientWorld.class)
+@Mixin(ClientLevel.class)
 public abstract class ClientWorldMixin {
 	@Inject(
-		method = "tickEntity",
+		method = "tickNonPassenger",
 		at = @At("HEAD"),
 		cancellable = true
 	)
 	private void onTickEntity(Entity entity, CallbackInfo ci) {
-		if (entity instanceof PlayerEntity) {
+		if (entity instanceof Player) {
 			return;
 		}
 		
@@ -29,11 +29,9 @@ public abstract class ClientWorldMixin {
 		}
 		
 		if (LazyChunkHelper.isInLazyChunk(entity)) {
-			entity.setVelocity(Vec3d.ZERO);
+			entity.setDeltaMovement(Vec3.ZERO);
 
-			if (entity.getInterpolator() != null) {
-				entity.getInterpolator().clear();
-			}
+			entity.getInterpolation().cancel();
 
 			ci.cancel();
 		}
@@ -45,7 +43,7 @@ public abstract class ClientWorldMixin {
 		cancellable = true
 	)
 	private void onTickPassenger(Entity entity, Entity passenger, CallbackInfo ci) {
-		if (passenger instanceof PlayerEntity) {
+		if (passenger instanceof Player) {
 			return;
 		}
 
@@ -54,11 +52,9 @@ public abstract class ClientWorldMixin {
 		}
 
 		if (LazyChunkHelper.isInLazyChunk(passenger)) {
-			passenger.setVelocity(Vec3d.ZERO);
+			passenger.setDeltaMovement(Vec3.ZERO);
 
-			if (passenger.getInterpolator() != null) {
-				passenger.getInterpolator().clear();
-			}
+			passenger.getInterpolation().cancel();
 
 			ci.cancel();
 		}

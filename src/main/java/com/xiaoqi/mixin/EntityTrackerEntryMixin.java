@@ -5,15 +5,17 @@ import com.xiaoqi.network.EntityLazyStatePayload;
 import com.xiaoqi.util.ServerF3BTracker;
 import com.xiaoqi.util.ServerLazyChunkHelper;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.entity.Entity;
-import net.minecraft.network.listener.ClientPlayPacketListener;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.s2c.play.EntityPositionSyncS2CPacket;
-import net.minecraft.network.packet.s2c.play.EntityS2CPacket;
-import net.minecraft.network.packet.s2c.play.EntityVelocityUpdateS2CPacket;
-import net.minecraft.server.network.EntityTrackerEntry;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket;
+import net.minecraft.network.protocol.game.ClientboundMoveEntityPacket;
+import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
+import net.minecraft.server.level.ServerEntity;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.PrimedTnt;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -25,11 +27,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.function.Consumer;
 
-@Mixin(EntityTrackerEntry.class)
+@Mixin(ServerEntity.class)
 public abstract class EntityTrackerEntryMixin {
 	@Shadow @Final private Entity entity;
-	@Shadow @Final private ServerWorld world;
-	@Shadow @Final private EntityTrackerEntry.TrackerPacketSender packetSender;
+	@Shadow @Final private ServerLevel level;
+	@Shadow @Final private ServerEntity.Synchronizer synchronizer;
 
 	@Unique private double lastTrackedX;
 	@Unique private double lastTrackedY;
@@ -41,7 +43,7 @@ public abstract class EntityTrackerEntryMixin {
 		method = "<init>",
 		at = @At("RETURN")
 	)
-	private void onInit(ServerWorld world, Entity entity, int tickInterval, boolean alwaysUpdateVelocity, EntityTrackerEntry.TrackerPacketSender packetSender, CallbackInfo ci) {
+	private void onInit(ServerLevel level, Entity entity, int updateInterval, boolean trackDelta, ServerEntity.Synchronizer synchronizer, CallbackInfo ci) {
 		this.lastTrackedX = entity.getX();
 		this.lastTrackedY = entity.getY();
 		this.lastTrackedZ = entity.getZ();
@@ -50,17 +52,17 @@ public abstract class EntityTrackerEntryMixin {
 	}
 
 	@Inject(
-		method = "sendPackets",
+		method = "sendPairingData",
 		at = @At("TAIL")
 	)
-	private void onSendPackets(ServerPlayerEntity player, Consumer<Packet<ClientPlayPacketListener>> sender, CallbackInfo ci) {
+	private void onSendPackets(ServerPlayer player, Consumer<Packet<ClientGamePacketListener>> sender, CallbackInfo ci) {
 		if (CarpetVisualFixSettings.isFixEnabled() && isInLazyChunk()) {
 			ServerPlayNetworking.send(player, new EntityLazyStatePayload(this.entity.getId(), true));
 		}
 	}
 
 	@Inject(
-		method = "tick",
+		method = "sendChanges",
 		at = @At("TAIL")
 	)
 	private void onTick(CallbackInfo ci) {
@@ -76,7 +78,7 @@ public abstract class EntityTrackerEntryMixin {
 		boolean isLazy = CarpetVisualFixSettings.isFixEnabled() && isInLazyChunk();
 		if (isLazy != this.lastLazyState) {
 			this.lastLazyState = isLazy;
-			this.packetSender.sendToListeners(ServerPlayNetworking.createS2CPacket(new EntityLazyStatePayload(this.entity.getId(), isLazy)));
+			this.synchronizer.sendToTrackingPlayers(ServerPlayNetworking.createClientboundPacket(new EntityLazyStatePayload(this.entity.getId(), isLazy)));
 		}
 
 		if (!isLazy) {
@@ -91,57 +93,72 @@ public abstract class EntityTrackerEntryMixin {
 			|| this.entity.getZ() != this.lastTrackedZ;
 
 		if (movedThisTick) {
-			this.packetSender.sendToListeners(EntityPositionSyncS2CPacket.create(this.entity));
+			this.synchronizer.sendToTrackingPlayers(ClientboundEntityPositionSyncPacket.of(this.entity));
 			this.lastTrackedX = this.entity.getX();
 			this.lastTrackedY = this.entity.getY();
 			this.lastTrackedZ = this.entity.getZ();
-			this.entity.velocityDirty = false;
+			this.entity.needsSync = false;
 		} else {
-			this.entity.velocityDirty = false;
+			this.entity.needsSync = false;
 		}
 	}
 
 	@Redirect(
-		method = "tick",
+		method = "sendChanges",
 		at = @At(
 			value = "INVOKE",
-			target = "Lnet/minecraft/server/network/EntityTrackerEntry$TrackerPacketSender;sendToListeners(Lnet/minecraft/network/packet/Packet;)V"
+			target = "Lnet/minecraft/server/level/ServerEntity$Synchronizer;sendToTrackingPlayers(Lnet/minecraft/network/protocol/Packet;)V"
 		)
 	)
-	private void onSendToListeners(EntityTrackerEntry.TrackerPacketSender sender, Packet<? super ClientPlayPacketListener> packet) {
+	private void onSendToListeners(ServerEntity.Synchronizer sender, Packet<? super ClientGamePacketListener> packet) {
 		if (CarpetVisualFixSettings.isFixEnabled() && isInLazyChunk()) {
-			// Suppress relative delta movement and velocity updates that cause jitter,
-			// while allowing absolute position sync (EntityPositionSyncS2CPacket) and metadata to pass through.
-			if (packet instanceof EntityS2CPacket || packet instanceof EntityVelocityUpdateS2CPacket) {
+			if (packet instanceof ClientboundMoveEntityPacket || packet instanceof ClientboundSetEntityMotionPacket) {
 				return;
 			}
 		}
-		sender.sendToListeners(packet);
+		sender.sendToTrackingPlayers(packet);
 	}
 
 	@Redirect(
-		method = "tick",
+		method = "sendChanges",
 		at = @At(
 			value = "INVOKE",
-			target = "Lnet/minecraft/server/network/EntityTrackerEntry$TrackerPacketSender;sendToSelfAndListeners(Lnet/minecraft/network/packet/Packet;)V"
+			target = "Lnet/minecraft/server/level/ServerEntity$Synchronizer;sendToTrackingPlayersAndSelf(Lnet/minecraft/network/protocol/Packet;)V"
 		)
 	)
-	private void onSendToSelfAndListeners(EntityTrackerEntry.TrackerPacketSender sender, Packet<? super ClientPlayPacketListener> packet) {
+	private void onSendToSelfAndListeners(ServerEntity.Synchronizer sender, Packet<? super ClientGamePacketListener> packet) {
 		if (CarpetVisualFixSettings.isFixEnabled() && isInLazyChunk()) {
-			if (packet instanceof EntityVelocityUpdateS2CPacket) {
+			if (packet instanceof ClientboundSetEntityMotionPacket) {
 				return;
 			}
 		}
-		if (this.entity instanceof net.minecraft.entity.TntEntity && (CarpetVisualFixSettings.isFixEnabled() || CarpetVisualFixSettings.tntFuseLabel)) {
-			if (packet instanceof net.minecraft.network.packet.s2c.play.EntityTrackerUpdateS2CPacket) {
-				sender.sendToListenersIf(packet, player -> !ServerF3BTracker.hasF3B(player));
+		if (this.entity instanceof PrimedTnt && (CarpetVisualFixSettings.isFixEnabled() || CarpetVisualFixSettings.tntFuseLabel)) {
+			if (packet instanceof ClientboundSetEntityDataPacket) {
+				sender.sendToTrackingPlayersFiltered(packet, player -> !ServerF3BTracker.hasF3B(player));
 				return;
 			}
 		}
-		sender.sendToSelfAndListeners(packet);
+		sender.sendToTrackingPlayersAndSelf(packet);
+	}
+
+	@Redirect(
+		method = "sendDirtyEntityData",
+		at = @At(
+			value = "INVOKE",
+			target = "Lnet/minecraft/server/level/ServerEntity$Synchronizer;sendToTrackingPlayersAndSelf(Lnet/minecraft/network/protocol/Packet;)V"
+		)
+	)
+	private void onSendDirtyEntityData(ServerEntity.Synchronizer sender, Packet<? super ClientGamePacketListener> packet) {
+		if (this.entity instanceof PrimedTnt && (CarpetVisualFixSettings.isFixEnabled() || CarpetVisualFixSettings.tntFuseLabel)) {
+			if (packet instanceof ClientboundSetEntityDataPacket) {
+				sender.sendToTrackingPlayersFiltered(packet, player -> !ServerF3BTracker.hasF3B(player));
+				return;
+			}
+		}
+		sender.sendToTrackingPlayersAndSelf(packet);
 	}
 
 	private boolean isInLazyChunk() {
-		return ServerLazyChunkHelper.isInLazyChunk(this.world, this.entity.getChunkPos());
+		return ServerLazyChunkHelper.isInLazyChunk(this.level, this.entity.chunkPosition());
 	}
 }

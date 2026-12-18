@@ -1,9 +1,9 @@
 package com.xiaoqi.network;
 
-import net.minecraft.network.PacketByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.packet.CustomPayload;
-import net.minecraft.util.Identifier;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
 
 public record SyncVisualFixPayload(
 	boolean lazyEntityRenderingFix,
@@ -11,14 +11,14 @@ public record SyncVisualFixPayload(
 	boolean tntNoFlashScale,
 	boolean tntFuseLabel,
 	boolean hideFacingArrow
-) implements CustomPayload {
-	public static final CustomPayload.Id<SyncVisualFixPayload> ID = new CustomPayload.Id<>(Identifier.of("carpet-visualfix", "sync"));
-	public static final PacketCodec<PacketByteBuf, SyncVisualFixPayload> CODEC = CustomPayload.codecOf(
+) implements CustomPacketPayload {
+	public static final CustomPacketPayload.Type<SyncVisualFixPayload> ID = new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath("carpet-visualfix", "sync"));
+	public static final StreamCodec<FriendlyByteBuf, SyncVisualFixPayload> CODEC = CustomPacketPayload.codec(
 		SyncVisualFixPayload::write,
 		SyncVisualFixPayload::new
 	);
 
-	public SyncVisualFixPayload(PacketByteBuf buf) {
+	public SyncVisualFixPayload(FriendlyByteBuf buf) {
 		this(
 			buf.readBoolean(),
 			buf.readBoolean(),
@@ -28,7 +28,7 @@ public record SyncVisualFixPayload(
 		);
 	}
 
-	public void write(PacketByteBuf buf) {
+	public void write(FriendlyByteBuf buf) {
 		buf.writeBoolean(this.lazyEntityRenderingFix);
 		buf.writeBoolean(this.tntMotionArrow);
 		buf.writeBoolean(this.tntNoFlashScale);
@@ -37,7 +37,7 @@ public record SyncVisualFixPayload(
 	}
 
 	@Override
-	public Id<? extends CustomPayload> getId() {
+	public CustomPacketPayload.Type<SyncVisualFixPayload> type() {
 		return ID;
 	}
 }

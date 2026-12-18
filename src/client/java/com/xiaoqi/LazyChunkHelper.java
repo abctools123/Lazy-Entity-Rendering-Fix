@@ -3,19 +3,20 @@ package com.xiaoqi;
 import carpet.CarpetSettings;
 import com.xiaoqi.ducks.LazyEntityTracker;
 import it.unimi.dsi.fastutil.ints.Int2BooleanOpenHashMap;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.Entity;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.world.chunk.WorldChunk;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 
 public class LazyChunkHelper {
 	private static final Int2BooleanOpenHashMap PENDING_STATES = new Int2BooleanOpenHashMap();
 
-	public static synchronized void setEntityLazy(int entityId, boolean isLazy, ClientWorld world) {
+	public static synchronized void setEntityLazy(int entityId, boolean isLazy, ClientLevel world) {
 		if (world != null) {
-			Entity entity = world.getEntityById(entityId);
+			Entity entity = world.getEntity(entityId);
 			if (entity instanceof LazyEntityTracker tracker) {
 				tracker.carpetVisualFix$setLazy(isLazy);
 				return;
@@ -29,22 +30,22 @@ public class LazyChunkHelper {
 	}
 
 	public static boolean isLazyChunk(int chunkX, int chunkZ) {
-		MinecraftClient client = MinecraftClient.getInstance();
-		ClientWorld world = client.world;
-		ClientPlayerEntity player = client.player;
+		Minecraft client = Minecraft.getInstance();
+		ClientLevel world = client.level;
+		LocalPlayer player = client.player;
 		
 		if (world == null || player == null) {
 			return false;
 		}
 		
-		ChunkPos playerChunkPos = player.getChunkPos();
-		int simulationDistance = client.options.getSimulationDistance().getValue();
+		ChunkPos playerChunkPos = player.chunkPosition();
+		int simulationDistance = client.options.simulationDistance().get();
 		
-		int dx = Math.abs(chunkX - playerChunkPos.x);
-		int dz = Math.abs(chunkZ - playerChunkPos.z);
+		int dx = Math.abs(chunkX - playerChunkPos.x());
+		int dz = Math.abs(chunkZ - playerChunkPos.z());
 		
 		boolean inSimulationDistance = dx <= simulationDistance && dz <= simulationDistance;
-		WorldChunk chunk = world.getChunkManager().getWorldChunk(chunkX, chunkZ);
+		LevelChunk chunk = world.getChunkSource().getChunk(chunkX, chunkZ, ChunkStatus.FULL, false);
 		boolean chunkLoaded = chunk != null;
 		
 		boolean playerCanLoadChunks = canPlayerLoadChunks(player);
@@ -65,16 +66,16 @@ public class LazyChunkHelper {
 			return true;
 		}
 
-		MinecraftClient client = MinecraftClient.getInstance();
-		if (client.world == null || client.player == null) {
+		Minecraft client = Minecraft.getInstance();
+		if (client.level == null || client.player == null) {
 			return false;
 		}
 
-		ChunkPos entityChunkPos = entity.getChunkPos();
-		return isLazyChunk(entityChunkPos.x, entityChunkPos.z);
+		ChunkPos entityChunkPos = entity.chunkPosition();
+		return isLazyChunk(entityChunkPos.x(), entityChunkPos.z());
 	}
 	
-	private static boolean canPlayerLoadChunks(ClientPlayerEntity player) {
+	private static boolean canPlayerLoadChunks(LocalPlayer player) {
 		if (player.isCreative() && !CarpetSettings.creativePlayersLoadChunks) {
 			return false;
 		}

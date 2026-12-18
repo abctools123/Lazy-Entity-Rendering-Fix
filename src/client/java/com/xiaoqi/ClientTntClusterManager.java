@@ -1,10 +1,10 @@
 package com.xiaoqi;
 
 import com.xiaoqi.network.TntBatchFusePayload;
-import net.minecraft.client.render.Frustum;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.debug.gizmo.GizmoDrawing;
-import net.minecraft.world.debug.gizmo.TextGizmo;
+import net.minecraft.client.renderer.culling.Frustum;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.gizmos.Gizmos;
+import net.minecraft.gizmos.TextGizmo;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -78,12 +78,12 @@ public class ClientTntClusterManager {
 			for (int i = 0; i < group.size(); i++) {
 				TntBatchFusePayload.TntBatchEntry entry = group.get(i);
 				double yOffset = 1.5 + (i * 0.35);
-				Vec3d labelPos = new Vec3d(entry.x(), entry.y() + yOffset, entry.z());
+				Vec3 labelPos = new Vec3(entry.x(), entry.y() + yOffset, entry.z());
 
 				int color = colorForFuse(entry.fuse());
 				String text = entry.fuse() + "t" + (entry.count() > 1 ? " (" + entry.count() + "x)" : "");
 
-				GizmoDrawing.text(text, labelPos, TextGizmo.Style.centered(color));
+				Gizmos.billboardText(text, labelPos, TextGizmo.Style.forColorAndCentered(color));
 			}
 		}
 	}

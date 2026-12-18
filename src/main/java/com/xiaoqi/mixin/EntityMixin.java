@@ -3,9 +3,9 @@ package com.xiaoqi.mixin;
 import com.xiaoqi.CarpetVisualFixSettings;
 import com.xiaoqi.ducks.LazyEntityTracker;
 import com.xiaoqi.util.ServerLazyChunkHelper;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.MovementType;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Entity.class)
 public abstract class EntityMixin implements LazyEntityTracker {
-	@Shadow public boolean velocityDirty;
+	@Shadow public boolean needsSync;
 
 	@Unique
 	private boolean carpetVisualFix$isLazy = false;
@@ -34,11 +34,11 @@ public abstract class EntityMixin implements LazyEntityTracker {
 		method = "move",
 		at = @At("TAIL")
 	)
-	private void onMove(MovementType type, Vec3d movement, CallbackInfo ci) {
+	private void onMove(MoverType type, Vec3 movement, CallbackInfo ci) {
 		if (CarpetVisualFixSettings.isFixEnabled()) {
 			Entity entity = (Entity) (Object) this;
-			if (ServerLazyChunkHelper.isInLazyChunk(entity) && movement.lengthSquared() > 1.0E-5) {
-				this.velocityDirty = true;
+			if (ServerLazyChunkHelper.isInLazyChunk(entity) && movement.lengthSqr() > 1.0E-5) {
+				this.needsSync = true;
 			}
 		}
 	}

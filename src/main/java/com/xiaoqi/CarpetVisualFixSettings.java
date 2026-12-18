@@ -8,8 +8,8 @@ import com.xiaoqi.network.SyncVisualFixPayload;
 import com.xiaoqi.util.ServerF3BTracker;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.command.ServerCommandSource;
-import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.server.level.ServerPlayer;
 
 public class CarpetVisualFixSettings {
 	@Rule(
@@ -49,12 +49,12 @@ public class CarpetVisualFixSettings {
 	public static void syncToAll(MinecraftServer server) {
 		if (server == null) return;
 		SyncVisualFixPayload payload = createPayload();
-		for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
 			ServerPlayNetworking.send(player, payload);
 		}
 	}
 
-	public static void syncToPlayer(ServerPlayerEntity player) {
+	public static void syncToPlayer(ServerPlayer player) {
 		ServerPlayNetworking.send(player, createPayload());
 	}
 
@@ -70,7 +70,7 @@ public class CarpetVisualFixSettings {
 
 	public static class SettingsSyncValidator extends Validator<Boolean> {
 		@Override
-		public Boolean validate(ServerCommandSource source, CarpetRule<Boolean> currentRule, Boolean newValue, String string) {
+		public Boolean validate(CommandSourceStack source, CarpetRule<Boolean> currentRule, Boolean newValue, String string) {
 			if (currentRule != null && "tntFuseLabel".equals(currentRule.name()) && Boolean.TRUE.equals(newValue)) {
 				ServerF3BTracker.requestInitialSyncForAll();
 			}
